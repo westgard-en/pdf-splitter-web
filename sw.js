@@ -2,7 +2,7 @@
  * App shell + vendored libs + pdf.js cmaps/standard fonts are precached so the app
  * works fully offline after the first load. PDF files are never fetched or uploaded.
  */
-const VERSION = 'pdf-splitter-v1.0.0';
+const VERSION = 'pdf-splitter-v1.1.0';
 const APP_SHELL = new URL('./index.html', self.location.href).href;
 const PRECACHE = [
   "./",

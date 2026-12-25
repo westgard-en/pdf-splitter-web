@@ -905,6 +905,19 @@ h1, h2, h3, p, dl, dd, ol, ul, figure {
   display: none;
 }
 
+.offset-live.error {
+  color: var(--red);
+}
+
+.offset-reset {
+  flex-shrink: 0;
+  font-weight: 700;
+}
+
+.common-pill {
+  margin-left: auto;
+}
+
 .inline-row {
   display: flex;
   align-items: center;
@@ -1037,6 +1050,16 @@ h1, h2, h3, p, dl, dd, ol, ul, figure {
 
 .toc-range {
   font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.toc-range.book {
+  color: var(--text-2);
+}
+
+.toc-sub {
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -1280,6 +1303,13 @@ h1, h2, h3, p, dl, dd, ol, ul, figure {
   white-space: nowrap;
 }
 
+.pcard-thumbs figcaption.book-cap {
+  font-size: 10.5px;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .divider {
   height: 1px;
   margin: 16px 0;
@@ -1288,6 +1318,11 @@ h1, h2, h3, p, dl, dd, ol, ul, figure {
 
 .name-row .text-input {
   margin-top: 0;
+}
+
+.name-row .name-book-row {
+  margin-top: 6px;
+  font-size: 13px;
 }
 
 .check-row {
@@ -1794,6 +1829,20 @@ h1, h2, h3, p, dl, dd, ol, ul, figure {
   font-weight: 600;
   color: var(--text-2);
   line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.result-range.book {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.result-sub {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 

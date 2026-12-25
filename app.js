@@ -29,11 +29,12 @@
     'app', 'step-upload', 'step-split', 'step-compress', 'dropzone', 'file-input', 'file-loading', 'file-card',
     'file-first-thumb', 'file-name', 'file-size', 'file-pages', 'btn-change-file', 'file-warn', 'file-error',
     'tab-ranges', 'tab-every', 'tab-toc', 'tab-toc-dot', 'fs-split', 'panel-ranges', 'panel-every', 'panel-toc',
-    'range-input', 'offset-input', 'offset-dec', 'offset-inc', 'offset-live', 'range-error',
+    'step-bookpage', 'fs-bookpage',
+    'range-input', 'offset-input', 'offset-dec', 'offset-inc', 'offset-live', 'offset-reset', 'range-error',
     'pages-per-part', 'every-summary', 'every-error',
     'toc-list-wrap', 'toc-count', 'toc-check-all', 'toc-list', 'toc-empty', 'toc-help', 'toc-go-every', 'toc-go-ranges',
     'preview-block', 'preview-count', 'preview-strip',
-    'prefix-input', 'name-example', 'chk-autosplit',
+    'prefix-input', 'chk-book-filename', 'name-example', 'chk-autosplit',
     'fs-compress', 'comp-lossless', 'comp-light', 'comp-card-lossless', 'comp-card-light', 'preset-wrap',
     'preset-normal', 'preset-small', 'preset-min', 'comp-estimate',
     'btn-generate', 'btn-generate-label', 'action-hint', 'action-error', 'progress-box', 'progress-text',
@@ -70,6 +71,7 @@
     cancelRequested: false,
     zipping: false,
     deferredPrompt: null,
+    lastOffsetWasOne: true,
   };
 
   let previewTimer = null;
@@ -100,6 +102,14 @@
     return String(n).padStart(3, '0');
   }
 
+  function padNum(n, width) {
+    return String(n).padStart(width, '0');
+  }
+
+  function bookPadWidth(maxPrinted) {
+    return Math.max(3, String(Math.max(1, maxPrinted)).length);
+  }
+
   function sanitizeName(name, maxLen = 40) {
     let s = String(name || '')
       .replace(/[\\/:*?"<>|\r\n\t]+/g, '_')
@@ -116,6 +126,12 @@
 
   function pdfRangeText(start, end) {
     return start === end ? `PDF ${start + 1}쪽` : `PDF ${start + 1}–${end + 1}쪽`;
+  }
+
+  function bookShortLabel(start, end, delta) {
+    const ps = start + 1 + delta;
+    const pe = end + 1 + delta;
+    return ps === pe ? `책 p.${ps}` : `책 p.${ps}–${pe}`;
   }
 
   function totalSize(results) {
@@ -215,13 +231,16 @@
 
   function refreshLockState() {
     const editable = !!state.file && !state.working;
+    el['step-bookpage'].classList.toggle('locked', !editable);
     el['step-split'].classList.toggle('locked', !editable);
     el['step-compress'].classList.toggle('locked', !editable);
+    el['fs-bookpage'].disabled = !editable;
     el['fs-split'].disabled = !editable;
     el['fs-compress'].disabled = !editable;
     tabButtons.forEach((t) => { t.disabled = !editable; });
     el['btn-change-file'].disabled = state.working;
     el['step-upload'].classList.toggle('is-working', state.working);
+    syncFilenameBookControl();
   }
 
   async function resetForNewFile() {
@@ -264,6 +283,11 @@
     el['every-error'].classList.add('hidden');
     el['every-summary'].textContent = '';
     el['offset-live'].textContent = '';
+    el['offset-live'].classList.remove('error');
+    el['offset-input'].value = '1';
+    el['offset-reset'].classList.add('hidden');
+    el['chk-book-filename'].checked = false;
+    state.lastOffsetWasOne = true;
     el['comp-estimate'].textContent = '';
     el['toc-list'].innerHTML = '';
     el['toc-list-wrap'].classList.add('hidden');
@@ -337,6 +361,7 @@
       el['prefix-input'].value = sanitizeName((file.name || '').replace(/\.pdf$/i, ''), 40) || 'PDF';
       syncPageChips();
       updateOffsetLive();
+      syncFilenameBookControl();
 
       renderFileInfo();
       renderTocList();
@@ -458,6 +483,7 @@
       updateTocCount();
       return;
     }
+    const delta = readOffset();
     state.tocRanges.forEach((r, i) => {
       const checked = state.tocSelected.has(i);
       const label = document.createElement('label');
@@ -473,8 +499,18 @@
       title.textContent = r.title;
       const range = document.createElement('span');
       range.className = 'toc-range';
-      range.textContent = `${pdfRangeText(r.start, r.end)} · ${r.end - r.start + 1}쪽${r.cover ? ' · 책갈피 앞부분' : ''}`;
-      info.append(title, range);
+      const pageCount = r.end - r.start + 1;
+      if (delta !== 0) {
+        range.classList.add('book');
+        range.textContent = `${bookShortLabel(r.start, r.end, delta)} · ${pageCount}쪽`;
+        const sub = document.createElement('span');
+        sub.className = 'toc-sub';
+        sub.textContent = `${pdfRangeText(r.start, r.end)}${r.cover ? ' · 책갈피 앞부분' : ''}`;
+        info.append(title, range, sub);
+      } else {
+        range.textContent = `${pdfRangeText(r.start, r.end)} · ${pageCount}쪽${r.cover ? ' · 책갈피 앞부분' : ''}`;
+        info.append(title, range);
+      }
       label.append(cb, info);
       list.appendChild(label);
     });
@@ -489,11 +525,18 @@
   }
 
   // ---------- range parsing ----------
-  function readOffset() {
+  function readOffsetInfo() {
     const raw = el['offset-input'].value.trim();
     const base = Number(raw);
-    if (raw === '' || !Number.isInteger(base)) return 0;
-    return base - 1;
+    if (raw === '' || !Number.isInteger(base) || base < 1 || base > 2000) {
+      return { ok: false };
+    }
+    return { ok: true, base, delta: base - 1 };
+  }
+
+  function readOffset() {
+    const info = readOffsetInfo();
+    return info.ok ? info.delta : 0;
   }
 
   function parseRangeText(text, totalPages, offset) {
@@ -506,6 +549,8 @@
     const tokens = norm.split(/[\s,;，、/|]+/).filter(Boolean);
     const errors = [];
     const parts = [];
+    const minPrinted = 1 + offset;
+    const maxPrinted = totalPages + offset;
     for (const token of tokens) {
       const m = /^(\d+)(?:-(\d+))?$/.exec(token);
       if (!m) {
@@ -522,13 +567,9 @@
       const end = printedEnd - offset;
       if (start < 1 || end > totalPages) {
         if (errors.length < 4) {
-          if (start < 1) {
-            errors.push(offset !== 0
-              ? `‘${token}’ → PDF ${start}쪽은 없어요. 인쇄 쪽수 보정을 확인해 주세요.`
-              : `‘${token}’은(는) 1쪽보다 작을 수 없어요.`);
-          } else {
-            errors.push(`‘${token}’ → PDF ${end}쪽은 전체 ${totalPages}쪽을 넘어요.`);
-          }
+          errors.push(offset !== 0
+            ? `‘${token}’은(는) 책 ${minPrinted}~${maxPrinted}쪽 사이로 입력해 주세요.`
+            : `‘${token}’은(는) ${minPrinted}~${maxPrinted}쪽 사이로 입력해 주세요.`);
         }
         continue;
       }
@@ -539,6 +580,12 @@
 
   function computeParts() {
     if (!state.file) return { parts: [], errors: [], empty: true };
+
+    const off = readOffsetInfo();
+    if (!off.ok) {
+      return { parts: [], errors: ['책 인쇄 쪽수(PDF 1쪽 = 책 인쇄 [?])는 1 ~ 2000 사이 정수로 입력해 주세요.'], empty: false };
+    }
+    const delta = off.delta;
 
     if (state.mode === 'every') {
       const raw = el['pages-per-part'].value.trim();
@@ -555,12 +602,7 @@
     }
 
     if (state.mode === 'ranges') {
-      const rawOffset = el['offset-input'].value.trim();
-      const base = Number(rawOffset);
-      if (rawOffset === '' || !Number.isInteger(base) || base < -50 || base > 2000) {
-        return { parts: [], errors: ['인쇄 쪽수 보정값은 -50 ~ 2000 사이 정수로 입력해 주세요.'], empty: false };
-      }
-      return parseRangeText(el['range-input'].value, state.pageCount, base - 1);
+      return parseRangeText(el['range-input'].value, state.pageCount, delta);
     }
 
     // toc
@@ -616,7 +658,7 @@
     });
   }
 
-  function makeThumbFigure(role, pageIndex, caption) {
+  function makeThumbFigure(role, pageIndex, caption, tip) {
     const fig = document.createElement('figure');
     const frame = document.createElement('div');
     frame.className = 'thumb-frame';
@@ -625,11 +667,13 @@
     ph.className = 'thumb-ph';
     ph.setAttribute('aria-hidden', 'true');
     const img = document.createElement('img');
-    img.alt = `${pageIndex + 1}쪽 미리보기`;
+    img.alt = tip ? `${tip} 미리보기` : `${pageIndex + 1}쪽 미리보기`;
     img.decoding = 'async';
     frame.append(ph, img);
     const cap = document.createElement('figcaption');
+    if (tip) cap.className = 'book-cap';
     cap.textContent = caption;
+    if (tip) cap.title = tip;
     fig.append(frame, cap);
     return { fig, img, frame };
   }
@@ -686,7 +730,8 @@
 
     const shown = info.parts.slice(0, PREVIEW_LIMIT);
     countEl.textContent = `총 ${info.parts.length}개 중 ${shown.length}개`;
-    const offset = state.mode === 'ranges' ? readOffset() : 0;
+    const offset = readOffset();
+    const hasBook = offset !== 0;
 
     shown.forEach((part, i) => {
       const card = document.createElement('article');
@@ -699,10 +744,8 @@
       idx.textContent = String(i + 1);
       const range = document.createElement('span');
       range.className = 'pcard-range';
-      if (offset !== 0 && part.printedStart != null) {
-        range.textContent = part.printedStart === part.printedEnd
-          ? `책 p.${part.printedStart}`
-          : `책 p.${part.printedStart}–${part.printedEnd}`;
+      if (hasBook) {
+        range.textContent = bookShortLabel(part.start, part.end, offset);
       } else {
         range.textContent = pagesLabel(part.start, part.end);
       }
@@ -719,21 +762,33 @@
         t.title = part.title;
         card.appendChild(t);
       }
-      if (offset !== 0 && part.printedStart != null) {
+      if (hasBook) {
         const sub = document.createElement('div');
         sub.className = 'pcard-sub';
-        sub.textContent = pagesLabel(part.start, part.end);
+        sub.textContent = pdfRangeText(part.start, part.end);
         card.appendChild(sub);
       }
 
       const thumbs = document.createElement('div');
       thumbs.className = 'pcard-thumbs';
       const single = part.start === part.end;
-      const startFig = makeThumbFigure('start', part.start, single ? `p.${part.start + 1}` : `시작 p.${part.start + 1}`);
+      let startCap, startTip, endCap, endTip;
+      if (hasBook) {
+        const ps = part.start + 1 + offset;
+        const pe = part.end + 1 + offset;
+        startCap = `책 p.${ps}`;
+        startTip = single ? `책 ${ps}쪽 (PDF ${part.start + 1}쪽)` : `시작 · 책 ${ps}쪽 (PDF ${part.start + 1}쪽)`;
+        endCap = `책 p.${pe}`;
+        endTip = `끝 · 책 ${pe}쪽 (PDF ${part.end + 1}쪽)`;
+      } else {
+        startCap = single ? `p.${part.start + 1}` : `시작 p.${part.start + 1}`;
+        endCap = `끝 p.${part.end + 1}`;
+      }
+      const startFig = makeThumbFigure('start', part.start, startCap, startTip);
       thumbs.appendChild(startFig.fig);
       let endFig = null;
       if (!single) {
-        endFig = makeThumbFigure('end', part.end, `끝 p.${part.end + 1}`);
+        endFig = makeThumbFigure('end', part.end, endCap, endTip);
         thumbs.appendChild(endFig.fig);
       }
       card.appendChild(thumbs);
@@ -754,13 +809,24 @@
   function updateNameExample(info) {
     const prefix = sanitizeName(el['prefix-input'].value, 40) || '원본이름';
     const parts = info && info.parts ? info.parts : [];
+    const delta = readOffset();
+    const bookNames = delta !== 0 && el['chk-book-filename'].checked;
     let s = 1;
     let e = Math.min(20, state.pageCount || 20);
     if (parts.length) {
       s = parts[0].start + 1;
       e = parts[0].end + 1;
     }
-    el['name-example'].textContent = `${prefix}_p${pad3(s)}-${pad3(e)}.pdf`;
+    if (bookNames) {
+      const ps = s + delta;
+      const pe = e + delta;
+      const width = bookPadWidth((state.pageCount || e) + delta);
+      el['name-example'].textContent = ps === pe
+        ? `${prefix}_p${padNum(ps, width)}.pdf`
+        : `${prefix}_p${padNum(ps, width)}-${padNum(pe, width)}.pdf`;
+    } else {
+      el['name-example'].textContent = `${prefix}_p${pad3(s)}-${pad3(e)}.pdf`;
+    }
   }
 
   function updateSplitFeedback(info) {
@@ -787,9 +853,13 @@
     if (state.file && state.mode === 'every' && !errors.length) {
       const n = Number(el['pages-per-part'].value);
       const count = Math.ceil(state.pageCount / n);
-      everySummary.textContent = count <= 1
+      const delta = readOffset();
+      const bookNote = delta !== 0
+        ? ` · 책 p.${delta + 1}–${delta + state.pageCount}`
+        : '';
+      everySummary.textContent = (count <= 1
         ? `전체 ${state.pageCount}쪽 → 나누지 않고 1개 파일`
-        : `전체 ${state.pageCount}쪽 → ${n}쪽씩 ${count}개 파일`;
+        : `전체 ${state.pageCount}쪽 → ${n}쪽씩 ${count}개 파일`) + bookNote;
     } else {
       everySummary.textContent = '';
     }
@@ -806,7 +876,14 @@
     const f = state.file;
     el['sum-file'].textContent = f ? f.name : '아직 없어요';
     el['sum-file'].title = f ? f.name : '';
-    el['sum-pages'].textContent = f ? `전체 ${state.pageCount}쪽` : '—';
+    const delta = readOffset();
+    if (f) {
+      el['sum-pages'].textContent = delta !== 0
+        ? `전체 ${state.pageCount}쪽 · 책 p.${delta + 1}–${delta + state.pageCount}`
+        : `전체 ${state.pageCount}쪽`;
+    } else {
+      el['sum-pages'].textContent = '—';
+    }
 
     let modeTxt = '—';
     if (f) {
@@ -935,28 +1012,69 @@
     const raw = el['offset-input'].value.trim();
     const base = Number(raw);
     const live = el['offset-live'];
-    if (raw === '' || !Number.isInteger(base)) {
-      live.textContent = '보정값을 숫자로 입력해 주세요.';
+    const resetBtn = el['offset-reset'];
+    const showReset = raw !== '' && Number.isFinite(base) && base !== 1;
+    resetBtn.classList.toggle('hidden', !showReset);
+    if (raw === '' || !Number.isInteger(base) || base < 1 || base > 2000) {
+      live.classList.add('error');
+      live.textContent = raw === '' || !Number.isFinite(base)
+        ? '책 인쇄 쪽수는 1 이상의 정수로 입력해 주세요.'
+        : '책 인쇄 쪽수는 1 ~ 2000 사이 정수로 입력해 주세요.';
       return;
     }
+    live.classList.remove('error');
+    const n = state.pageCount || 0;
     if (base === 1) {
-      live.textContent = '지금은 입력한 숫자를 PDF 쪽수 그대로 써요.';
+      live.textContent = n
+        ? `지금 설정: PDF 쪽수 그대로 사용 중 (1–${n}쪽)`
+        : '지금 설정: PDF 쪽수 그대로 사용 중';
     } else {
-      const delta = base - 1;
-      const sign = delta > 0 ? '+' : '';
-      live.textContent = `지금 설정: 책 인쇄 ${base}쪽 = PDF 1쪽 (인쇄 쪽수 = PDF 쪽수 ${sign}${delta})`;
+      live.textContent = n
+        ? `지금 설정: 책 인쇄 p.${base}–${base + n - 1} (PDF 1–${n}쪽)`
+        : `지금 설정: PDF 1쪽 = 책 인쇄 ${base}쪽`;
+    }
+  }
+
+  function syncFilenameBookControl() {
+    const chk = el['chk-book-filename'];
+    const info = readOffsetInfo();
+    if (!info.ok) {
+      chk.disabled = true;
+      return;
+    }
+    if (info.base === 1) {
+      chk.checked = false;
+      chk.disabled = true;
+      state.lastOffsetWasOne = true;
+    } else {
+      chk.disabled = state.working || !state.file;
+      if (state.lastOffsetWasOne) chk.checked = true;
+      state.lastOffsetWasOne = false;
+    }
+  }
+
+  function onOffsetChanged() {
+    updateOffsetLive();
+    syncFilenameBookControl();
+    if (state.file) {
+      renderTocList();
+      markOptionsChanged();
+      schedulePreview(0);
+    } else {
+      updateNameExample(state.lastInfo);
+      updateSummary(state.lastInfo);
+      updateGenerateState(state.lastInfo);
     }
   }
 
   function stepOffset(delta) {
     if (!state.file || state.working) return;
     const raw = el['offset-input'].value.trim();
-    const cur = raw !== '' && Number.isFinite(Number(raw)) ? Math.round(Number(raw)) : 1;
-    const next = Math.max(-50, Math.min(2000, cur + delta));
+    let cur = raw !== '' && Number.isFinite(Number(raw)) ? Math.round(Number(raw)) : 1;
+    if (cur < 1 || cur > 2000) cur = 1;
+    const next = Math.max(1, Math.min(2000, cur + delta));
     el['offset-input'].value = String(next);
-    updateOffsetLive();
-    markOptionsChanged();
-    schedulePreview(0);
+    onOffsetChanged();
   }
 
   // ---------- compression size estimate ----------
@@ -1120,9 +1238,13 @@
     const autoSplit = el['chk-autosplit'].checked;
     const prefix = sanitizeName(el['prefix-input'].value || state.file.name.replace(/\.pdf$/i, ''), 40) || 'part';
     const totalPages = parts.reduce((n, p) => n + p.end - p.start + 1, 0);
+    const runOffset = readOffsetInfo();
+    const offsetDelta = runOffset.ok ? runOffset.delta : 0;
+    const bookNames = offsetDelta !== 0 && el['chk-book-filename'].checked;
     const runMeta = {
       mode: state.mode,
-      offset: state.mode === 'ranges' ? readOffset() : 0,
+      offset: offsetDelta,
+      bookNames,
       compression: state.compression,
       preset: state.preset,
     };
@@ -1225,8 +1347,18 @@
 
       // Sequential filenames by final page range
       const usedNames = new Set();
+      const bookWidth = bookPadWidth(state.pageCount + offsetDelta);
       state.results = jobs.map((job) => {
-        const base = `${prefix}_p${pad3(job.start + 1)}-${pad3(job.end + 1)}`;
+        let base;
+        if (bookNames) {
+          const ps = job.start + 1 + offsetDelta;
+          const pe = job.end + 1 + offsetDelta;
+          base = ps === pe
+            ? `${prefix}_p${padNum(ps, bookWidth)}`
+            : `${prefix}_p${padNum(ps, bookWidth)}-${padNum(pe, bookWidth)}`;
+        } else {
+          base = `${prefix}_p${pad3(job.start + 1)}-${pad3(job.end + 1)}`;
+        }
         let name = `${base}.pdf`;
         let k = 2;
         while (usedNames.has(name)) {
@@ -1279,7 +1411,7 @@
     const count = results.length;
     const total = totalSize(results);
     const maxBytes = results.reduce((m, r) => Math.max(m, r.size), 0);
-    const run = state.lastRun || { mode: state.mode, offset: 0, compression: state.compression, preset: state.preset };
+    const run = state.lastRun || { mode: state.mode, offset: readOffset(), compression: state.compression, preset: state.preset };
     const preset = PRESETS[run.preset] || PRESETS.normal;
 
     el['results-count'].textContent = `총 ${count}개`;
@@ -1321,16 +1453,22 @@
         info.appendChild(title);
       }
       const range = document.createElement('div');
-      range.className = 'result-range';
       const pages = r.end - r.start + 1;
-      let rangeTxt = `${pdfRangeText(r.start, r.end)} · ${pages}쪽`;
       if (run.offset !== 0) {
         const ps = r.start + 1 + run.offset;
         const pe = r.end + 1 + run.offset;
-        if (ps >= 1) rangeTxt += ps === pe ? ` · 책 ${ps}쪽` : ` · 책 ${ps}–${pe}쪽`;
+        range.className = 'result-range book';
+        range.textContent = `${ps === pe ? `책 p.${ps}` : `책 p.${ps}–${pe}`} · ${pages}쪽`;
+        info.appendChild(range);
+        const sub = document.createElement('div');
+        sub.className = 'result-sub';
+        sub.textContent = pdfRangeText(r.start, r.end);
+        info.appendChild(sub);
+      } else {
+        range.className = 'result-range';
+        range.textContent = `${pdfRangeText(r.start, r.end)} · ${pages}쪽`;
+        info.appendChild(range);
       }
-      range.textContent = rangeTxt;
-      info.appendChild(range);
 
       const main = document.createElement('div');
       main.className = 'result-main';
@@ -1557,16 +1695,34 @@
     });
     el['offset-input'].addEventListener('input', () => {
       updateOffsetLive();
+      syncFilenameBookControl();
+      if (state.file) renderTocList();
       markOptionsChanged();
       schedulePreview(140);
     });
     el['offset-input'].addEventListener('blur', () => {
-      if (el['offset-input'].value.trim() === '') el['offset-input'].value = '1';
-      updateOffsetLive();
-      schedulePreview(0);
+      const raw = el['offset-input'].value.trim();
+      if (raw === '') {
+        el['offset-input'].value = '1';
+      } else {
+        const n = Number(raw);
+        if (!Number.isFinite(n) || Math.round(n) < 1) el['offset-input'].value = '1';
+        else if (Math.round(n) > 2000) el['offset-input'].value = '2000';
+        else if (!Number.isInteger(n)) el['offset-input'].value = String(Math.round(n));
+      }
+      onOffsetChanged();
     });
     el['offset-dec'].addEventListener('click', () => stepOffset(-1));
     el['offset-inc'].addEventListener('click', () => stepOffset(1));
+    el['offset-reset'].addEventListener('click', () => {
+      if (!state.file || state.working) return;
+      el['offset-input'].value = '1';
+      onOffsetChanged();
+    });
+    el['chk-book-filename'].addEventListener('change', () => {
+      updateNameExample(state.lastInfo);
+      markOptionsChanged();
+    });
 
     // every panel
     el['pages-per-part'].addEventListener('input', () => {
@@ -1702,6 +1858,7 @@
     setCompression('lossless', true);
     setPreset('normal', true);
     refreshLockState();
+    syncFilenameBookControl();
     updateSummary(state.lastInfo);
     updateGenerateState(state.lastInfo);
     updateNameExample(state.lastInfo);

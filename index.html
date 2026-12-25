@@ -96,6 +96,33 @@
           <div id="file-error" class="notice error hidden" role="alert"></div>
         </section>
 
+        <!-- 책 쪽수 맞추기 (모든 탭 공통) -->
+        <section class="card step locked common-step" id="step-bookpage" aria-labelledby="h-bookpage">
+          <div class="step-head">
+            <span class="step-num" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="17" height="17"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21V5.5zM4 18.5A2.5 2.5 0 0 1 6.5 16H20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+            </span>
+            <h2 id="h-bookpage">책 쪽수 맞추기</h2>
+            <span class="pill blue common-pill">모든 탭 공통</span>
+          </div>
+          <fieldset id="fs-bookpage" class="plain-fieldset" disabled>
+            <div class="offset-box">
+              <div class="offset-row">
+                <span class="offset-eq">PDF 1쪽 = 책 인쇄</span>
+                <span class="offset-stepper">
+                  <button type="button" class="step-btn" id="offset-dec" aria-label="책 인쇄 쪽수 1 줄이기">−</button>
+                  <input id="offset-input" class="num-input" type="number" inputmode="numeric" value="1" min="1" max="2000" step="1" aria-label="PDF 1쪽에 해당하는 책 인쇄 쪽수">
+                  <button type="button" class="step-btn" id="offset-inc" aria-label="책 인쇄 쪽수 1 늘리기">+</button>
+                  <span class="offset-unit">쪽</span>
+                </span>
+                <button type="button" class="link-btn offset-reset hidden" id="offset-reset">1로 초기화</button>
+              </div>
+              <p class="field-help">앞표지·차례 때문에 번호가 다르면 맞춰 주세요. 모든 탭·미리보기·저장 파일명에 반영돼요.</p>
+              <p class="offset-live" id="offset-live"></p>
+            </div>
+          </fieldset>
+        </section>
+
         <!-- 2. 분할 방식 -->
         <section class="card step locked" id="step-split" aria-labelledby="h-split">
           <div class="step-head">
@@ -115,21 +142,7 @@
             <div class="panel" id="panel-ranges" role="tabpanel" aria-labelledby="tab-ranges" hidden>
               <label class="field-label" for="range-input">나눌 쪽 범위</label>
               <input id="range-input" class="text-input" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: 1-20, 21-40 / 134-139">
-              <p class="field-help">쉼표나 줄바꿈으로 구간을 나열하세요. 한 쪽만 넣어도 돼요(예: 7).</p>
-
-              <div class="offset-box">
-                <div class="offset-row">
-                  <span class="offset-eq">PDF 1쪽 = 책 인쇄</span>
-                  <span class="offset-stepper">
-                    <button type="button" class="step-btn" id="offset-dec" aria-label="인쇄 쪽수 1 줄이기">−</button>
-                    <input id="offset-input" class="num-input" type="number" inputmode="numeric" value="1" min="-50" max="2000" step="1" aria-label="PDF 1쪽에 해당하는 책 인쇄 쪽수">
-                    <button type="button" class="step-btn" id="offset-inc" aria-label="인쇄 쪽수 1 늘리기">+</button>
-                    <span class="offset-unit">쪽</span>
-                  </span>
-                </div>
-                <p class="field-help">앞표지·차례 때문에 번호가 다르면 맞춰 주세요. 숫자가 1이 아니면 입력한 구간을 <strong>책 인쇄 쪽수</strong>로 계산해요.</p>
-                <p class="offset-live" id="offset-live"></p>
-              </div>
+              <p class="field-help">쉼표나 줄바꿈으로 구간을 나열하세요. 한 쪽만 넣어도 돼요(예: 7). 위의 ‘책 쪽수 맞추기’가 1이 아니면 <strong>책에 인쇄된 쪽수</strong>로 입력해요.</p>
 
               <div id="range-error" class="notice error hidden" role="alert"></div>
             </div>
@@ -190,6 +203,10 @@
             <div class="name-row">
               <label class="field-label" for="prefix-input">파일 이름 앞부분</label>
               <input id="prefix-input" class="text-input" type="text" maxlength="40" placeholder="예: 사회5-2" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <label class="check-row name-book-row" for="chk-book-filename">
+                <input type="checkbox" id="chk-book-filename" disabled>
+                <span>파일명에 책 인쇄 쪽수 쓰기 <small>(끄면 PDF 쪽수로 저장)</small></span>
+              </label>
               <p class="field-help">결과 파일 이름: <code id="name-example">원본이름_p001-020.pdf</code></p>
             </div>
 
