@@ -1,0 +1,42 @@
+{
+  "id": "./",
+  "name": "PDF 분할·압축기",
+  "short_name": "PDF 분할기",
+  "description": "교과서 PDF를 서버 전송 없이 내 기기 브라우저 안에서만 나누고 가볍게 압축하는 무료 웹앱. 홈 화면에 추가하면 오프라인에서도 동작해요.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f2f5fa",
+  "theme_color": "#2563eb",
+  "categories": ["productivity", "utilities", "education"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

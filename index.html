@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>PDF 분할·압축기 — 교과서 PDF를 기기 안에서 나누기</title>
+  <meta name="description" content="교과서 PDF를 서버 전송 없이 내 기기 브라우저 안에서만 나누고 가볍게 압축하는 무료 웹앱(PWA). 홈 화면에 추가하면 오프라인에서도 동작해요.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#2563eb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="vendor/pdf-lib.min.js" defer></script>
+  <script src="vendor/jszip.min.js" defer></script>
+  <script src="vendor/pdf.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="./" aria-label="PDF 분할·압축기 처음으로">
+        <img class="brand-icon" src="icons/icon.svg" width="38" height="38" alt="">
+        <span class="brand-text">
+          <strong>PDF 분할·압축기</strong>
+          <small>100% 내 기기에서 처리</small>
+        </span>
+      </a>
+      <button id="btn-install" class="btn ghost sm" type="button">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>앱처럼 설치</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap main" id="app">
+    <section class="hero">
+      <span class="hero-pill">
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-2.9 8.2-7 10-4.1-1.8-7-5.5-7-10V6l7-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        파일은 서버로 전송되지 않아요
+      </span>
+      <h1>교과서 PDF, 휴대폰에서 바로 <span class="hl">분할·압축</span></h1>
+      <p class="hero-sub">64MB 제한에 맞춰 쪽을 나누고, 필요하면 가볍게 줄여요. 모든 처리는 내 브라우저 안에서만 일어나요.</p>
+    </section>
+
+    <div class="layout">
+      <div class="col-main">
+
+        <!-- 1. 불러오기 -->
+        <section class="card step" id="step-upload" aria-labelledby="h-upload">
+          <div class="step-head">
+            <span class="step-num">1</span>
+            <h2 id="h-upload">PDF 불러오기</h2>
+          </div>
+
+          <label class="dropzone" id="dropzone" for="file-input">
+            <span class="dz-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="34" height="34"><path d="M12 16V5m0 0 4.5 4.5M12 5 7.5 9.5M4 16.5v1.7A2.8 2.8 0 0 0 6.8 21h10.4a2.8 2.8 0 0 0 2.8-2.8v-1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <span class="dz-title">PDF를 여기로 끌어다 놓거나 <em>눌러서 선택</em></span>
+            <span class="dz-sub">기기 안에서만 열려요 · PDF 파일 1개</span>
+            <input type="file" id="file-input" class="sr-only" accept="application/pdf,.pdf">
+          </label>
+
+          <div id="file-loading" class="file-loading hidden" role="status">
+            <span class="spinner" aria-hidden="true"></span>
+            <span>PDF를 읽는 중…</span>
+          </div>
+
+          <div id="file-card" class="file-card hidden">
+            <div class="file-thumb" id="file-thumb-wrap">
+              <img id="file-first-thumb" alt="" decoding="async">
+            </div>
+            <div class="file-meta">
+              <div class="file-name" id="file-name" title=""></div>
+              <div class="file-stats">
+                <span id="file-size"></span>
+                <span class="dot" aria-hidden="true">·</span>
+                <span id="file-pages"></span>
+              </div>
+            </div>
+            <button id="btn-change-file" class="btn subtle sm" type="button">다른 파일</button>
+          </div>
+
+          <div id="file-warn" class="notice warn hidden" role="status">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 4 3 19h18L12 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4m0 3v.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <div>
+              <strong>큰 파일이에요</strong>
+              <p>모바일 브라우저에서는 메모리 부족이 생길 수 있어요. 400MB 이상 통파일은 PC 스크립트를 권장해요.</p>
+            </div>
+          </div>
+          <div id="file-error" class="notice error hidden" role="alert"></div>
+        </section>
+
+        <!-- 2. 분할 방식 -->
+        <section class="card step locked" id="step-split" aria-labelledby="h-split">
+          <div class="step-head">
+            <span class="step-num">2</span>
+            <h2 id="h-split">분할 방식</h2>
+          </div>
+
+          <div class="tabs" role="tablist" aria-label="분할 방식 선택">
+            <button class="tab" role="tab" id="tab-ranges" data-mode="ranges" aria-controls="panel-ranges" aria-selected="false" tabindex="-1" type="button">구간 직접 선택</button>
+            <button class="tab active" role="tab" id="tab-every" data-mode="every" aria-controls="panel-every" aria-selected="true" tabindex="0" type="button">N쪽씩 자동 분할</button>
+            <button class="tab" role="tab" id="tab-toc" data-mode="toc" aria-controls="panel-toc" aria-selected="false" tabindex="-1" type="button">목차 자동 감지<span class="tab-dot hidden" id="tab-toc-dot" aria-hidden="true"></span></button>
+          </div>
+
+          <fieldset id="fs-split" class="plain-fieldset" disabled>
+
+            <!-- 구간 직접 선택 -->
+            <div class="panel" id="panel-ranges" role="tabpanel" aria-labelledby="tab-ranges" hidden>
+              <label class="field-label" for="range-input">나눌 쪽 범위</label>
+              <input id="range-input" class="text-input" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: 1-20, 21-40 / 134-139">
+              <p class="field-help">쉼표나 줄바꿈으로 구간을 나열하세요. 한 쪽만 넣어도 돼요(예: 7).</p>
+
+              <div class="offset-box">
+                <div class="offset-row">
+                  <span class="offset-eq">PDF 1쪽 = 책 인쇄</span>
+                  <span class="offset-stepper">
+                    <button type="button" class="step-btn" id="offset-dec" aria-label="인쇄 쪽수 1 줄이기">−</button>
+                    <input id="offset-input" class="num-input" type="number" inputmode="numeric" value="1" min="-50" max="2000" step="1" aria-label="PDF 1쪽에 해당하는 책 인쇄 쪽수">
+                    <button type="button" class="step-btn" id="offset-inc" aria-label="인쇄 쪽수 1 늘리기">+</button>
+                    <span class="offset-unit">쪽</span>
+                  </span>
+                </div>
+                <p class="field-help">앞표지·차례 때문에 번호가 다르면 맞춰 주세요. 숫자가 1이 아니면 입력한 구간을 <strong>책 인쇄 쪽수</strong>로 계산해요.</p>
+                <p class="offset-live" id="offset-live"></p>
+              </div>
+
+              <div id="range-error" class="notice error hidden" role="alert"></div>
+            </div>
+
+            <!-- N쪽씩 자동 분할 -->
+            <div class="panel" id="panel-every" role="tabpanel" aria-labelledby="tab-every">
+              <label class="field-label" for="pages-per-part">한 파일에 담을 쪽수</label>
+              <div class="inline-row">
+                <div class="num-wrap">
+                  <input id="pages-per-part" class="num-input wide" type="number" inputmode="numeric" value="20" min="1" max="999" step="1">
+                  <span class="unit">쪽</span>
+                </div>
+                <div class="chips" role="group" aria-label="쪽수 빠른 선택">
+                  <button type="button" class="chip" data-pages="10">10쪽</button>
+                  <button type="button" class="chip active" data-pages="20">20쪽</button>
+                  <button type="button" class="chip" data-pages="30">30쪽</button>
+                </div>
+              </div>
+              <p class="field-help">앞에서부터 차례대로 나눠요. 보통 20쪽이면 64MB 제한 안에 여유 있게 들어가요.</p>
+              <p class="summary-line" id="every-summary"></p>
+              <div id="every-error" class="notice error hidden" role="alert"></div>
+            </div>
+
+            <!-- 목차 자동 감지 -->
+            <div class="panel" id="panel-toc" role="tabpanel" aria-labelledby="tab-toc" hidden>
+              <div id="toc-list-wrap" class="hidden">
+                <div class="toc-head">
+                  <span id="toc-count" class="muted"></span>
+                  <button type="button" class="link-btn" id="toc-check-all">전체 해제</button>
+                </div>
+                <div id="toc-list" class="toc-list"></div>
+              </div>
+              <div id="toc-empty" class="empty-guide hidden">
+                <div class="empty-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="30" height="30"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15.5H6.5A2.5 2.5 0 0 0 4 21V5.5zM4 18.5A2.5 2.5 0 0 1 6.5 16H20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+                </div>
+                <strong>이 PDF에는 책갈피(목차)가 없어요</strong>
+                <p>스캔한 PDF나 책갈피가 없는 교과서가 많아요. 대신 다른 방법으로 나눠 보세요.</p>
+                <div class="empty-actions">
+                  <button type="button" class="btn subtle" id="toc-go-every">N쪽씩 자동 분할</button>
+                  <button type="button" class="btn subtle" id="toc-go-ranges">구간 직접 선택</button>
+                </div>
+              </div>
+              <p class="field-help" id="toc-help">PDF에 저장된 책갈피(목차)를 읽어 단원별로 나눠요. 책갈피 항목은 직접 골라서 뺄 수 있어요.</p>
+            </div>
+
+            <!-- 미리보기 -->
+            <div class="preview-block" id="preview-block">
+              <div class="preview-head">
+                <span class="field-label">선택 미리보기</span>
+                <span id="preview-count" class="muted"></span>
+              </div>
+              <div id="preview-strip" class="preview-strip" aria-live="polite"></div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="name-row">
+              <label class="field-label" for="prefix-input">파일 이름 앞부분</label>
+              <input id="prefix-input" class="text-input" type="text" maxlength="40" placeholder="예: 사회5-2" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <p class="field-help">결과 파일 이름: <code id="name-example">원본이름_p001-020.pdf</code></p>
+            </div>
+
+            <label class="check-row" for="chk-autosplit">
+              <input type="checkbox" id="chk-autosplit" checked>
+              <span>45MB가 넘는 묶음은 자동으로 반씩 더 쪼개기 <small>(조금 더 오래 걸려요)</small></span>
+            </label>
+          </fieldset>
+        </section>
+
+        <!-- 3. 용량 옵션 -->
+        <section class="card step locked" id="step-compress" aria-labelledby="h-compress">
+          <div class="step-head">
+            <span class="step-num">3</span>
+            <h2 id="h-compress">용량 옵션</h2>
+          </div>
+
+          <fieldset id="fs-compress" class="plain-fieldset" disabled>
+            <div class="comp-options">
+              <label class="comp-card selected" id="comp-card-lossless" for="comp-lossless">
+                <input type="radio" id="comp-lossless" name="compression" value="lossless" checked>
+                <span class="comp-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 3l7 3v5c0 4.5-2.9 8.2-7 10-4.1-1.8-7-5.5-7-10V6l7-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+                <span class="comp-body">
+                  <span class="comp-title">원본 화질 그대로 <span class="pill mini green">무손실 · 추천</span></span>
+                  <span class="comp-desc">글자·벡터·검색 기능 100% 유지. 용량은 원본과 비슷해요.</span>
+                </span>
+              </label>
+
+              <label class="comp-card" id="comp-card-light" for="comp-light">
+                <input type="radio" id="comp-light" name="compression" value="light">
+                <span class="comp-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 3v18M7 8l5-5 5 5M7 16l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </span>
+                <span class="comp-body">
+                  <span class="comp-title">가볍게 압축 <span class="pill mini blue">이미지 기반 경량화</span></span>
+                  <span class="comp-desc">쪽을 그림으로 다시 그려 용량을 줄여요. 글자 선택·검색은 안 돼요.</span>
+                </span>
+              </label>
+            </div>
+
+            <div id="preset-wrap" class="preset-wrap hidden">
+              <span class="field-label" id="preset-label">압축 강도</span>
+              <div class="presets" role="radiogroup" aria-labelledby="preset-label">
+                <label class="preset" for="preset-normal">
+                  <input type="radio" id="preset-normal" name="preset" value="normal" checked>
+                  <span><strong>보통</strong><small>150 DPI · 75%</small></span>
+                </label>
+                <label class="preset" for="preset-small">
+                  <input type="radio" id="preset-small" name="preset" value="small">
+                  <span><strong>작게</strong><small>120 DPI · 65%</small></span>
+                </label>
+                <label class="preset" for="preset-min">
+                  <input type="radio" id="preset-min" name="preset" value="min">
+                  <span><strong>최소</strong><small>96 DPI · 55%</small></span>
+                </label>
+              </div>
+              <p class="estimate" id="comp-estimate" aria-live="polite"></p>
+              <div class="notice warn small">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 4 3 19h18L12 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4m0 3v.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                <div>글자가 그림으로 바뀌어 <strong>선택·검색·복사</strong>가 안 돼요. 문제 출제용으로 글자를 복사하려면 ‘원본 화질 그대로’를 고르세요. 사진·스캔 위주 교과서에서 효과가 커요.</div>
+              </div>
+            </div>
+          </fieldset>
+        </section>
+
+        <!-- 실행 -->
+        <section class="card action-card" id="action-card">
+          <button id="btn-generate" class="btn primary big" type="button" disabled>
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="6" cy="6" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="18" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.2 7.4 20 18M8.2 16.6 20 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <span id="btn-generate-label">PDF 분할 시작</span>
+          </button>
+          <p class="action-hint" id="action-hint">먼저 PDF 파일을 불러와 주세요.</p>
+          <div id="action-error" class="notice error hidden" role="alert"></div>
+
+          <div id="progress-box" class="progress-box hidden" role="status" aria-live="polite">
+            <div class="progress-top">
+              <span id="progress-text">처리 중…</span>
+              <strong id="progress-pct">0%</strong>
+            </div>
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-track">
+              <div id="progress-bar" class="progress-bar" style="width:0%"></div>
+            </div>
+            <div class="progress-bottom">
+              <span id="progress-detail" class="muted"></span>
+              <button type="button" id="btn-cancel" class="btn subtle sm danger">취소</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="col-side">
+        <section class="card summary-card" id="summary-card" aria-label="작업 요약">
+          <h2 class="summary-title">작업 요약</h2>
+          <dl class="summary-list">
+            <div><dt>파일</dt><dd id="sum-file">아직 없어요</dd></div>
+            <div><dt>쪽수</dt><dd id="sum-pages">—</dd></div>
+            <div><dt>분할 방식</dt><dd id="sum-mode">—</dd></div>
+            <div><dt>결과 파일</dt><dd id="sum-parts">—</dd></div>
+            <div><dt>용량 옵션</dt><dd id="sum-comp">원본 화질 그대로</dd></div>
+          </dl>
+          <p class="summary-note">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-2.9 8.2-7 10-4.1-1.8-7-5.5-7-10V6l7-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+            파일은 이 기기 밖으로 나가지 않아요.
+          </p>
+        </section>
+
+        <section class="card results-card hidden" id="results-card" aria-live="polite">
+          <div class="results-head">
+            <div>
+              <h2>분할 완료 <span id="results-count" class="count-pill"></span></h2>
+              <p id="results-summary" class="muted"></p>
+            </div>
+            <button id="btn-zip" class="btn teal" type="button">
+              <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h3l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v5m0 0 2-2m-2 2-2-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span id="btn-zip-label">전체 ZIP 다운로드</span>
+            </button>
+          </div>
+          <p id="results-stale" class="notice info small hidden">옵션이 바뀌었어요. 다시 ‘PDF 분할 시작’을 누르면 이 결과가 새 결과로 바뀝니다.</p>
+          <p id="zip-note" class="field-help"></p>
+          <div id="results-list" class="results-list"></div>
+          <div class="notice info small">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-2.9 8.2-7 10-4.1-1.8-7-5.5-7-10V6l7-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <div>결과는 지금 이 화면에만 있어요. 새로고침하면 사라지니 필요한 파일은 바로 저장해 주세요.</div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <p><strong>PDF 분할·압축기</strong> · 모든 처리는 내 브라우저 안에서 · 계정도, 추적도, 서버 업로드도 없어요.</p>
+      <p class="footer-status">
+        <span id="sw-status" class="status-chip">오프라인 준비 확인 중…</span>
+        <span class="sep" aria-hidden="true">·</span>
+        <button type="button" class="link-btn" id="btn-install-2">홈 화면에 추가하는 방법</button>
+      </p>
+    </div>
+  </footer>
+
+  <!-- 설치 안내 모달 -->
+  <div id="install-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="install-title">
+    <div class="modal-backdrop" data-close="1"></div>
+    <div class="modal-sheet" role="document">
+      <button class="modal-close" id="install-close" type="button" aria-label="닫기">×</button>
+      <div class="modal-icon" aria-hidden="true">
+        <img src="icons/icon.svg" width="56" height="56" alt="">
+      </div>
+      <h3 id="install-title">앱처럼 설치하기</h3>
+      <p id="install-lead" class="muted"></p>
+      <ol id="install-steps" class="install-steps"></ol>
+      <p class="field-help">설치하면 홈 화면 아이콘으로 전체 화면에 열리고, 한 번 연 뒤에는 인터넷이 없어도 PDF 분할이 동작해요.</p>
+      <button class="btn primary block" id="install-ok" type="button">알겠어요</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
