@@ -816,11 +816,25 @@ h1, h2, h3, p, dl, dd, ol, ul, figure {
   background: var(--soft);
 }
 
-.offset-row {
+.offset-map {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 7px 8px;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.offset-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.offset-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-2);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
 }
 
 .offset-stepper {
@@ -829,10 +843,38 @@ h1, h2, h3, p, dl, dd, ol, ul, figure {
   gap: 6px;
 }
 
+.offset-map .offset-stepper {
+  gap: 4px;
+}
+
+.offset-map .step-btn {
+  width: 40px;
+}
+
+.offset-map .num-input {
+  width: 64px;
+}
+
 .offset-eq {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text);
+  display: grid;
+  place-items: center;
+  height: 44px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.offset-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  margin-top: 8px;
+}
+
+.offset-foot .field-help {
+  flex: 1 1 200px;
+  margin-top: 0;
 }
 
 .offset-unit {
@@ -894,7 +936,7 @@ h1, h2, h3, p, dl, dd, ol, ul, figure {
 }
 
 .offset-live {
-  margin-top: 8px;
+  margin-top: 6px;
   font-size: 13px;
   font-weight: 700;
   color: var(--primary-700);
@@ -1308,6 +1350,14 @@ h1, h2, h3, p, dl, dd, ol, ul, figure {
   letter-spacing: -0.01em;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.pcard-thumbs figcaption.book-cap.front-cap {
+  white-space: normal;
+  line-height: 1.15;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
 }
 
 .divider {
@@ -2075,10 +2125,22 @@ h1, h2, h3, p, dl, dd, ol, ul, figure {
 
 /* ---------- small screens ---------- */
 @media (max-width: 480px) {
-  .offset-row {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
+  .offset-map {
+    gap: 4px;
+  }
+
+  .offset-map .step-btn {
+    width: 38px;
+  }
+
+  .offset-map .num-input {
+    width: 44px;
+    padding: 0 2px;
+    font-size: 15px;
+  }
+
+  .offset-eq {
+    font-size: 16px;
   }
 }
 
@@ -2140,6 +2202,15 @@ h1, h2, h3, p, dl, dd, ol, ul, figure {
 }
 
 @media (max-width: 370px) {
+  .offset-map .step-btn {
+    width: 34px;
+  }
+
+  .offset-map .num-input {
+    width: 38px;
+    font-size: 14px;
+  }
+
   .brand-text small {
     display: none;
   }
